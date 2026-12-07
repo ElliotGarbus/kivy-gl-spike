@@ -1,0 +1,63 @@
+name: Build Windows dependencies
+
+on:
+  push:
+    paths:
+      - '.github/workflows/windows-deps.yml'
+      - 'd2/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            arch: x64
+          - runner: windows-11-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: spike
+      - uses: actions/checkout@v4
+        with:
+          repository: kivy/kivy
+          ref: 17f087798b590cb972d1f64e9b6dca8785b8f8d3
+          path: kivy
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+      - name: Tools
+        shell: bash
+        run: |
+          python -m pip install meson ninja pillow
+          cp spike/d2/build_windows_dependencies.sh kivy/tools/
+          cmake --version | head -1; ninja --version; cl 2>&1 | head -1
+      - name: Build dependencies
+        shell: bash
+        working-directory: kivy
+        run: |
+          start=$(date +%s)
+          bash tools/build_windows_dependencies.sh > ../build.log 2>&1 || { tail -200 ../build.log; exit 1; }
+          echo "BUILD_SECONDS=$(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Report
+        shell: bash
+        run: |
+          ls -l kivy/kivy-dependencies/dist/bin kivy/kivy-dependencies/dist/lib | tee -a "$GITHUB_STEP_SUMMARY"
+          D2_NO_PATH=1 python spike/d2/formats.py "$(cygpath -w "$PWD/kivy/kivy-dependencies/dist/bin")" \
+            kivy/kivy/tests/audio_fixtures formats-${{ matrix.arch }}.json C:/Windows/Fonts/seguiemj.ttf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-deps-${{ matrix.arch }}
+          path: |
+            build.log
+            formats-${{ matrix.arch }}.json
+            kivy/kivy-dependencies/dist
