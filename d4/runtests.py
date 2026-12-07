@@ -37,7 +37,8 @@ def parse_junit(path):
 
 
 def main():
-    label, python, checkout, out = sys.argv[1:5]
+    label, python = sys.argv[1:3]
+    checkout, out = map(os.path.abspath, sys.argv[3:5])
     rest = sys.argv[5:]
     backends = BACKENDS
     extra = {}

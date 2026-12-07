@@ -58,7 +58,9 @@ def run(python, env, args, log, timeout=60):
 
 
 def main():
-    label, python, checkout, out_dir = sys.argv[1:5]
+    label, python = sys.argv[1:3]
+    # Absolute: the shot probe changes into the example's directory.
+    checkout, out_dir = map(os.path.abspath, sys.argv[3:5])
     extra = dict(kv.split('=', 1) for kv in sys.argv[5:])
     examples_dir = os.path.join(checkout, 'examples')
     summary = {'label': label, 'python': python, 'extra_env': extra,
