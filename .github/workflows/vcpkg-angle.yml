@@ -22,8 +22,15 @@ jobs:
           $vcpkg = "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe"
           & git -C $env:VCPKG_INSTALLATION_ROOT log -1 --format='vcpkg %h %cs'
           & $vcpkg x-package-info angle
+          New-Item -ItemType Directory triplets | Out-Null
+          Set-Content triplets\arm64-windows-release.cmake @(
+            'set(VCPKG_TARGET_ARCHITECTURE arm64)'
+            'set(VCPKG_CRT_LINKAGE dynamic)'
+            'set(VCPKG_LIBRARY_LINKAGE dynamic)'
+            'set(VCPKG_BUILD_TYPE release)'
+          )
           $sw = [Diagnostics.Stopwatch]::StartNew()
-          & $vcpkg install "angle:${{ matrix.triplet }}" --clean-after-build
+          & $vcpkg install "angle:${{ matrix.triplet }}" --overlay-triplets=triplets --clean-after-build
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "elapsed: $($sw.Elapsed)"
       - name: Collect
