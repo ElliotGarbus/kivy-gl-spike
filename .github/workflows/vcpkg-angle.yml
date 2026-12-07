@@ -1,0 +1,64 @@
+name: D5 vcpkg ANGLE
+
+on:
+  push:
+    paths:
+      - .github/workflows/vcpkg-angle.yml
+      - d5/**
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        triplet: [x64-windows-release, arm64-windows-release]
+    runs-on: windows-2025
+    timeout-minutes: 180
+    steps:
+      - name: Build angle with vcpkg
+        shell: pwsh
+        run: |
+          $vcpkg = "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe"
+          & git -C $env:VCPKG_INSTALLATION_ROOT log -1 --format='vcpkg %h %cs'
+          & $vcpkg x-package-info angle
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          & $vcpkg install "angle:${{ matrix.triplet }}" --clean-after-build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "elapsed: $($sw.Elapsed)"
+      - name: Collect
+        shell: pwsh
+        run: |
+          $root = "$env:VCPKG_INSTALLATION_ROOT\installed\${{ matrix.triplet }}"
+          Get-ChildItem "$root\bin" | Format-Table Name, Length
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item "$root\bin\*.dll" out
+          Copy-Item "$root\share\angle\copyright" out -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vcpkg-angle-${{ matrix.triplet }}
+          path: out
+
+  smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {triplet: x64-windows-release, runner: windows-2025, arch: x64}
+          - {triplet: arm64-windows-release, runner: windows-11-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: vcpkg-angle-${{ matrix.triplet }}
+          path: angle
+      - name: Smoke test (default adapter)
+        run: python d5/egl_smoke.py angle
+      - name: Smoke test (WARP)
+        run: python d5/egl_smoke.py angle --warp
