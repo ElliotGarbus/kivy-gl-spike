@@ -2,6 +2,9 @@ name: D4 GL backends
 
 on:
   push:
+    paths:
+      - .github/workflows/gl-backends.yml
+      - d4/**
   workflow_dispatch:
     inputs:
       kivy_ref:
